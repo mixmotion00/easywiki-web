@@ -66,6 +66,25 @@ npm.cmd run start:hosted -w @easywiki/api
 
 Look for `EasyWiki hosted API listening at http://127.0.0.1:3001`. Press **Ctrl+C** to stop it. To publish EasyWiki, use the real Pages URL and the backend's public HTTPS URL in the backend host's environment. Keep the trailing slash on the Pages URL.
 
+### Run the API on a Render Web Service
+
+In the [Render dashboard](https://dashboard.render.com/), choose **New → Web Service**, connect the GitHub repository containing the EasyWiki code, and pick these settings. A Free instance is enough for a hobby wiki. Render wakes the server on the next request after it has been idle for 15 minutes, and restarting the server ends existing EasyWiki sessions. [Render web services](https://render.com/docs/web-services) · [Free instance limits](https://render.com/docs/free)
+
+| Field | Value |
+| --- | --- |
+| Name | A name such as `easywiki-api`. |
+| Language | **Node**. |
+| Branch | `main`. |
+| Root Directory | Leave blank. |
+| Build Command | `npm ci --include=dev && npm run build:contracts && npm run build -w @easywiki/api` |
+| Start Command | `npm run start:hosted:proxy -w @easywiki/api` |
+| Instance Type | **Free**. |
+| Health Check Path | `/health`, in the service settings. |
+
+Add `EASYWIKI_HOSTED_FRONTEND_URL` with your full Pages URL including the trailing slash, plus `EASYWIKI_GITHUB_CLIENT_ID` and `EASYWIKI_GITHUB_CLIENT_SECRET` from your GitHub App. Render reads `.node-version` to select Node and supplies `PORT` and `RENDER_EXTERNAL_URL` automatically. The start command runs the API on IPv4 loopback and exposes a proxy on Render's assigned port. When the service is **Live**, copy the HTTPS URL shown at the top of its dashboard. Open that URL with `/health` appended to check for `{"status":"ok"}`. [Render environment variables](https://render.com/docs/environment-variables) · [Render health checks](https://render.com/docs/health-checks)
+
+In the GitHub App settings, set the **Redirect URI** to that HTTPS URL plus `/auth/callback`. Use the HTTPS origin alone for the Pages workflow variable in the next section.
+
 ## 4. Publish the Angular app
 
 In the **EasyWiki code repository**, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. Add the repository variable `EASYWIKI_HOSTED_API_URL` under **Settings → Secrets and variables → Actions → Variables** with the same API HTTPS origin. The workflow publishes that URL as public runtime configuration. Keep the GitHub App secret exclusively on the API host. [GitHub Pages publishing source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)

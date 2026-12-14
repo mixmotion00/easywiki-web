@@ -51,6 +51,8 @@ export function createHostedServer(settings: HostedSettings, fetcher: typeof fet
     return reply.code(status).send({ error: { code: 'request_failed', message } });
   });
 
+  app.get('/health', () => ({ status: 'ok' }));
+
   app.get('/auth/start', (request, reply) => {
     const { challenge } = validated(z.object({ challenge: tokenSchema }), request.query);
     const { state, url } = auth.begin(challenge);

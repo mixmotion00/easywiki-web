@@ -145,3 +145,15 @@ The local `easywiki-web` copy starts with an empty Git history and contains the 
 | `npm.cmd ci --offline --no-audit --no-fund` in the clean copy | Installed from the checked-in lockfile using the local cache. |
 | `npm.cmd run build:pages -- --base-href /easywiki-web/` and `npm.cmd run build -w @easywiki/api` in the clean copy | Both builds passed. The browser output declares `/easywiki-web/` as its base path. |
 | `git add --dry-run --all` in the clean copy | The first commit includes 81 reviewed files. The dependency and build directories remain ignored. |
+
+## Hosting the API behind a public Node port
+
+`start:hosted:proxy` keeps the hosted API on IPv4 loopback and runs a separate HTTP proxy on the platform's `PORT`. On Render it uses `RENDER_EXTERNAL_URL` when an explicit API origin is absent.
+
+| Check | Result |
+| --- | --- |
+| `npm.cmd run build -w @easywiki/api` | The API and public proxy compiled on Node 24. |
+| `EASYWIKI_BROWSER_CHANNEL=chrome npm run test:pages` | Passed with the Pages app and simulated GitHub login routed through the new HTTP proxy. |
+| `node apps/api/dist/hosted-main.js --platform-proxy` with placeholder credentials and an example `RENDER_EXTERNAL_URL` | The API used a loopback port and the proxy used the assigned `PORT`. The health check returned 200, the allowed CORS preflight returned 204, and an unexpected origin or host got 403. |
+
+The public hosting steps are in [GitHub Pages setup](GITHUB_HOSTING.md#run-the-api-on-a-render-web-service). Live hosting still requires the GitHub App credentials in the service environment.

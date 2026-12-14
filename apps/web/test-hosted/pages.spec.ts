@@ -1,8 +1,10 @@
 import { readFile } from 'node:fs/promises';
+import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { createHostedProxy } from '../../api/src/hosted-proxy.js';
 import { createHostedServer } from '../../api/src/hosted-server.js';
 import { githubFixture } from '../../api/test/hosted-fixture.js';
 
@@ -33,8 +35,14 @@ test('signs in from a Pages deep link and reads a private wiki through the hoste
   await new Promise<void>(done => site.listen(0, '127.0.0.1', done));
   const frontend = new URL(`http://127.0.0.1:${(site.address() as AddressInfo).port}${prefix}`);
   const app = createHostedServer({ frontend, api, clientId: 'fixture-client', clientSecret: 'fixture-secret' }, githubFixture().request);
+  let proxy: ReturnType<typeof createHostedProxy> | undefined;
   try {
-    api.port = new URL(await app.listen({ host: '127.0.0.1', port: 0 })).port;
+    const engine = new URL(await app.listen({ host: '127.0.0.1', port: 0 }));
+    proxy = createHostedProxy(Number(engine.port));
+    proxy.listen(0, '127.0.0.1');
+    await once(proxy, 'listening');
+    api.port = String((proxy.address() as AddressInfo).port);
+    expect((await page.request.get(`${api.origin}/health`)).ok()).toBe(true);
     await page.route(`${api.origin}/auth/start?**`, async route => {
       const start = await route.fetch({ maxRedirects: 0 });
       const authorization = new URL(start.headers().location);
@@ -90,6 +98,7 @@ test('signs in from a Pages deep link and reads a private wiki through the hoste
     await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible();
     await expect(page.getByText('Private repository text.')).toHaveCount(0);
   } finally {
+    proxy?.close();
     await app.close();
     await new Promise<void>((done, fail) => site.close(error => error ? fail(error) : done()));
   }

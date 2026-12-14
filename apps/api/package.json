@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
     "start:hosted": "node dist/hosted-main.js",
+    "start:hosted:proxy": "node dist/hosted-main.js --platform-proxy",
     "test": "node --import tsx --test test/*.test.ts"
   },
   "dependencies": {
