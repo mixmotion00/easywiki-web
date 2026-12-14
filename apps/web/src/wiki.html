@@ -1,0 +1,161 @@
+<div class="reader-shell">
+  @if (wiki(); as currentWiki) {
+    <div class="mobile-navigation">
+      <button class="button" (click)="toggleSidebar()" aria-controls="wiki-sidebar" [attr.aria-expanded]="sidebarOpen()">
+        <ew-icon name="menu"/> Chapters
+      </button>
+      <a [routerLink]="allWikisLink()" class="text-link">All wikis</a>
+    </div>
+    <aside class="wiki-sidebar" id="wiki-sidebar" [class.is-open]="sidebarOpen()">
+      <a [routerLink]="allWikisLink()" class="sidebar-back"><ew-icon name="layers"/> All wikis</a>
+      <div class="sidebar-wiki">
+        <span class="wiki-mark"><ew-icon name="book"/></span>
+        <h2>{{ currentWiki.title }}</h2>
+      </div>
+      <nav aria-label="Wiki chapters">
+        <ul class="chapter-list">
+          @for (item of currentWiki.chapters; track item.id) {
+            <li>
+              <h3><ew-icon name="folder"/> {{ item.title }}</h3>
+              <ul class="page-list">
+                @for (page of item.pages; track page.id) {
+                  <li>
+                    <a [routerLink]="[...wikiLink(currentWiki.id), page.id]" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="sidebarOpen.set(false)">
+                      <ew-icon name="file"/> {{ page.title }}
+                    </a>
+                  </li>
+                } @empty {
+                  <li class="no-pages">No pages yet</li>
+                }
+              </ul>
+            </li>
+          } @empty {
+            <li class="no-pages">No chapters yet</li>
+          }
+        </ul>
+      </nav>
+      @if (!readOnly()) {
+        <div class="sidebar-actions">
+          <button class="button" (click)="createKind.set('chapter')"><ew-icon name="plus"/> New chapter</button>
+          <button class="button" (click)="createKind.set('page')" [disabled]="!currentWiki.chapters.length"><ew-icon name="plus"/> New page</button>
+        </div>
+      }
+    </aside>
+  }
+
+  <main id="main-content" class="reader-main" tabindex="-1">
+    @if (loading()) {
+      <p class="state" role="status">Loading wiki…</p>
+    } @else if (loadError()) {
+      <div class="state">
+        <h1>Wiki content unavailable</h1>
+        <p class="notice error" role="alert">{{ loadError() }}</p>
+        <button class="button" (click)="load()">Try again</button>
+        @if (!wiki()) { <a class="button" [routerLink]="allWikisLink()">All wikis</a> }
+      </div>
+    } @else if (wiki(); as currentWiki) {
+      @if (folderError()) { <p class="notice error" role="alert">{{ folderError() }}</p> }
+      @if (document(); as current) {
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <ol>
+            <li><a [routerLink]="allWikisLink()">Wikis</a></li>
+            <li><ew-icon name="chevron"/><a [routerLink]="wikiLink(currentWiki.id)">{{ currentWiki.title }}</a></li>
+            @if (chapter(); as currentChapter) { <li><ew-icon name="chevron"/>{{ currentChapter.title }}</li> }
+            <li aria-current="page"><ew-icon name="chevron"/>{{ current.page.title }}</li>
+          </ol>
+        </nav>
+        <header class="page-heading">
+          <h1 id="page-title" tabindex="-1">{{ current.page.title }}</h1>
+          @if (!readOnly()) { <div class="page-controls">
+            <button class="button" (click)="openFolder()" [disabled]="openingFolder()"><ew-icon name="folder"/> Open Project Folder</button>
+            @if (dirty()) { <span class="draft-indicator" role="status">Unsaved draft</span> }
+            <div class="mode-control" role="group" aria-label="Page view">
+              @for (view of modes; track view) {
+                <button (click)="switchMode(view)" [attr.aria-pressed]="mode() === view" [disabled]="!!working()">{{ view }}</button>
+              }
+            </div>
+          </div> }
+        </header>
+        @if (actionError()) { <p class="notice error" role="alert">{{ actionError() }}</p> }
+        @if (status()) { <p class="notice success" role="status"><ew-icon name="check"/> {{ status() }}</p> }
+        @if (draft.storageWarning()) { <p class="notice warning" role="alert">{{ draft.storageWarning() }}</p> }
+        @if (conflict() || stale()) {
+          <div class="notice warning revision-notice">
+            <p>Your draft is based on an earlier version. Compare it with the latest saved page before saving again.</p>
+            <button class="button" (click)="refreshSaved()" [disabled]="!!working()">Load saved version</button>
+            @if (stale() && !conflict()) {
+              <button class="button" (click)="useCurrentRevision()" [disabled]="!!working()">Use current revision</button>
+            }
+          </div>
+        }
+        @if (draft.missingImages().length) {
+          <div class="notice warning" role="status">
+            <p>Image files are kept until you leave this page. Reattach these images and remove their old Markdown references.</p>
+            <ul>
+              @for (item of draft.missingImages(); track item.reference) { <li>{{ item.name }}</li> }
+            </ul>
+          </div>
+        } @else if (draft.activeImages().length && mode() !== 'Read') {
+          <p class="notice warning" role="status">Pending image files are kept until you leave this page. Save to keep them on disk.</p>
+        }
+
+        @if (mode() !== 'Read') {
+          <div class="editor-toolbar">
+            @if (mode() === 'Edit') {
+              <button class="button" (click)="imagePicker.click()" [disabled]="!!working()"><ew-icon name="picture"/> Add image</button>
+              <input type="file" #imagePicker (change)="pickImages(imagePicker)" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+            }
+            <div class="editor-actions">
+              <button class="button" (click)="discard()" [disabled]="!!working()">Cancel</button>
+              <button class="button primary" (click)="save()"
+                [disabled]="!dirty() || !!working() || stale() || conflict() || !!draft.missingImages().length">
+                {{ working() === 'saving' ? 'Saving…' : 'Save changes' }}
+              </button>
+            </div>
+          </div>
+        }
+        @if (mode() === 'Edit') {
+          <div class="editor-surface" (dragover)="dragOver($event)" (drop)="dropImages($event)">
+            <label for="markdown-editor">Markdown</label>
+            <textarea id="markdown-editor" #markdownEditor [value]="text()" (input)="edit(markdownEditor.value)" (paste)="pasteImages($event)"
+              [disabled]="!!working()" aria-describedby="editor-hint" spellcheck="false" placeholder="Write in Markdown…"></textarea>
+            <p id="editor-hint">Paste, drop or pick a PNG, JPEG, WebP or GIF image up to 5 MiB.</p>
+          </div>
+        } @else {
+          @if (!current.markdown.trim() && mode() === 'Read' && !dirty()) {
+            <div class="state empty-page">
+              <ew-icon name="file"/>
+              <p>This page is empty.</p>
+              @if (!readOnly()) { <button class="button" (click)="switchMode('Edit')"><ew-icon name="edit"/> Edit page</button> }
+            </div>
+          } @else {
+            <ew-article [markdown]="mode() === 'Preview' ? text() : current.markdown" [wiki]="currentWiki" [page]="current.page"
+              [wikiRouteOverride]="articleRoute()" [resolveWikiAsset]="hostedImages()"
+              [pendingUrls]="mode() === 'Preview' ? draft.pendingUrls() : savedUrls"/>
+          }
+        }
+      } @else {
+        <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a [routerLink]="allWikisLink()">Wikis</a></li><li aria-current="page"><ew-icon name="chevron"/>{{ currentWiki.title }}</li></ol></nav>
+        <header class="page-heading">
+          <h1>{{ currentWiki.title }}</h1>
+          @if (!readOnly()) { <button class="button" (click)="openFolder()" [disabled]="openingFolder()"><ew-icon name="folder"/> Open Project Folder</button> }
+        </header>
+        @if (currentWiki.description) { <p class="wiki-description">{{ currentWiki.description }}</p> }
+        <div class="state empty-wiki">
+          <ew-icon name="book"/>
+          <h2>{{ currentWiki.chapters.length ? 'No pages yet' : 'No chapters yet' }}</h2>
+          @if (!readOnly()) {
+            @if (currentWiki.chapters.length) {
+              <button class="button primary" (click)="createKind.set('page')"><ew-icon name="plus"/> Create a page</button>
+            } @else {
+              <button class="button primary" (click)="createKind.set('chapter')"><ew-icon name="plus"/> Create a chapter</button>
+            }
+          }
+        </div>
+      }
+    }
+  </main>
+</div>
+@if (createKind(); as kind) {
+  <ew-create-dialog [kind]="kind" [chapters]="wiki()?.chapters ?? []" [action]="createContent" (closed)="creationClosed($event)"/>
+}

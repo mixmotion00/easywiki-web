@@ -1,0 +1,61 @@
+name: Publish EasyWiki to GitHub Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - id: pages
+        uses: actions/configure-pages@v5
+      - run: npm ci
+      - name: Build the Angular app
+        env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: npm run build:pages -- --base-href "${PAGES_BASE_PATH%/}/"
+      - name: Configure the hosted API origin
+        env:
+          EASYWIKI_HOSTED_API_URL: ${{ vars.EASYWIKI_HOSTED_API_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { writeFileSync } from 'node:fs';
+          const origin = process.env.EASYWIKI_HOSTED_API_URL;
+          if (!origin) throw new Error('Set the EASYWIKI_HOSTED_API_URL repository variable.');
+          const url = new URL(origin);
+          if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash || url.username || url.password) {
+            throw new Error('EASYWIKI_HOSTED_API_URL must be an HTTPS origin.');
+          }
+          writeFileSync('apps/web/dist/pages/browser/easywiki-hosted.json', JSON.stringify({ apiOrigin: url.origin }));
+          NODE
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: apps/web/dist/pages/browser
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

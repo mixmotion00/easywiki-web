@@ -1,0 +1,29 @@
+{
+  "name": "easywiki",
+  "version": "1.0.5",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": "^24.0.0",
+    "npm": "^11.0.0"
+  },
+  "packageManager": "npm@11.6.2",
+  "scripts": {
+    "build:contracts": "npm run build -w @easywiki/contracts",
+    "dev": "npm run build:contracts && concurrently --kill-others --success first --names api,web \"npm run dev -w @easywiki/api\" \"npm run dev -w @easywiki/web\"",
+    "build": "npm run build:contracts && npm run build -w @easywiki/api && npm run build -w @easywiki/web",
+    "build:pages": "npm run build:contracts && npm run build -w @easywiki/web -- --configuration production,pages",
+    "package:offline": "node scripts/package-offline.mjs",
+    "test": "npm run build:contracts && npm run test -w @easywiki/api",
+    "test:browser": "playwright test",
+    "test:pages": "npm run build:pages -- --base-href /EasyWiki/ && playwright test --config playwright.pages.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "concurrently": "9.2.1",
+    "typescript": "5.9.3"
+  }
+}

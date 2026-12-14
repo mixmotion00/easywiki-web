@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="174" viewBox="0 0 720 174">
+  <rect x="1" y="1" width="718" height="172" rx="16" fill="#edf6f3" stroke="#bedbd3"/>
+  <g font-family="system-ui,sans-serif" text-anchor="middle" fill="#174c45">
+    <rect x="257" y="20" width="206" height="42" rx="8" fill="#185a50"/>
+    <text x="360" y="47" font-size="18" font-weight="700" fill="#fff">One wiki folder</text>
+    <path d="M360 62v20H184v19m176-19h176v19" fill="none" stroke="#558b81" stroke-width="2"/>
+    <rect x="35" y="101" width="298" height="50" rx="8" fill="#fff" stroke="#87b2aa"/>
+    <rect x="387" y="101" width="298" height="50" rx="8" fill="#fff" stroke="#87b2aa"/>
+    <text x="184" y="131" font-size="16" font-weight="600">chapters/ — Markdown notes</text>
+    <text x="536" y="131" font-size="16" font-weight="600">assets/images/ — Images</text>
+  </g>
+</svg>

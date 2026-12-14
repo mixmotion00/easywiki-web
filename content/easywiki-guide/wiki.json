@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "easywiki-guide",
+  "title": "EasyWiki Guide",
+  "description": "Learn to write and format notes, add images, copy code, and use Read, Edit and Preview.",
+  "chapters": [
+    {
+      "id": "getting-started",
+      "title": "Getting started",
+      "pages": [
+        {"id": "how-to-use-easywiki", "title": "How to use EasyWiki", "path": "chapters/getting-started/how-to-use-easywiki.md"},
+        {"id": "markdown-practice", "title": "Markdown practice", "path": "chapters/getting-started/markdown-practice.md"}
+      ]
+    }
+  ]
+}
